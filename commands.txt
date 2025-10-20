@@ -1,0 +1,39 @@
+# ==================================================
+# 1. Crear la Autoridad de Certificación (CA)
+# ==================================================
+
+# 1.1 Generar la clave privada de la CA (el "sello secreto")
+openssl genrsa -out ca.key 4096
+
+# 1.2 Generar el certificado raíz de la CA (auto-firmado, válido por 1 año)
+openssl req -x509 -new -nodes -key ca.key -sha256 -days 365 \
+-subj "/CN=Mi CA Didactica" -out ca.crt
+
+
+# ==================================================
+# 2. Crear el Certificado del Servidor
+# ==================================================
+
+# 2.1 Generar la clave privada del servidor
+openssl genrsa -out server.key 2048
+
+# 2.2 Crear la Solicitud de Firma de Certificado (CSR)
+# Declara la identidad del servidor (CN = su.dominio.local)
+openssl req -new -key server.key -subj "/CN=su.dominio.local" -out server.csr
+
+# 2.3 Crear archivo de configuración para Subject Alternative Names (SAN)
+# Esto es obligatorio para certificados modernos
+cat > san.ext <<EOF
+authorityKeyIdentifier=keyid,issuer
+basicConstraints=CA:FALSE
+keyUsage = digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+subjectAltName = @alt_names
+[alt_names]
+DNS.1 = su.dominio.local
+DNS.2 = localhost
+EOF
+
+# 2.4 Firmar el CSR con nuestra CA (emitir el certificado final)
+openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+-out server.crt -days 365 -sha256 -extfile san.ext
